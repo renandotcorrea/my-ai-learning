@@ -4,7 +4,6 @@ go 1.26.0
 
 require (
 	github.com/fatih/color v1.19.0
-	github.com/openai/openai-go v1.12.0
 	github.com/openai/openai-go/v3 v3.96.0
 )
 

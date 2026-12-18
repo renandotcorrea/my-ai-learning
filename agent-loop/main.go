@@ -11,10 +11,16 @@ import (
 	"github.com/fatih/color"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/responses"
+	"github.com/renandotcorrea/ai-studies/code-agent/tools"
 )
 
 func main() {
 	loadEnvFile(".env")
+	agentConfig, err := LoadAgentConfig("agent.json")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Erro ao carregar configuração do agente:", err)
+		return
+	}
 	openaiClient := openai.NewClient(openai.DefaultClientOptions()...)
 
 	fmt.Fprintln(os.Stdout, "Olá, como posso ajudá-lo?")
@@ -22,12 +28,19 @@ func main() {
 	signalChan := make(chan os.Signal, 1)
 	signal.Notify(signalChan, os.Interrupt)
 
-	toolMap := make(map[string]Tool)
-	for _, tool := range []Tool{ListFilesTool, ReadFileTool, LinesCountTool, EditFileTool} {
+	toolMap := make(map[string]tools.Tool)
+	for _, tool := range []tools.Tool{tools.ListFilesTool, tools.ReadFileTool, tools.LinesCountTool, tools.EditFileTool, tools.CreateFileTool} {
 		toolMap[tool.Name] = tool
 	}
 
-	agent := NewAgent(&openaiClient, toolMap)
+	toolsForAgent := make(map[string]tools.Tool)
+	for _, toolName := range agentConfig.Tools {
+		if tool, ok := toolMap[toolName]; ok {
+			toolsForAgent[tool.Name] = tool
+		}
+	}
+
+	agent := NewAgent(&openaiClient, agentConfig.Instructions, toolsForAgent)
 
 	if err := agent.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "Erro ao executar o agente:", err)
@@ -38,19 +51,18 @@ func main() {
 type Agent struct {
 	Client       *openai.Client
 	History      []responses.ResponseInputItemUnionParam
-	Tools        map[string]Tool
+	Tools        map[string]tools.Tool
 	Instructions string
 	TokenCount   int64
 }
 
-func NewAgent(client *openai.Client, tools map[string]Tool) *Agent {
+func NewAgent(client *openai.Client, instructions string, tools map[string]tools.Tool) *Agent {
 	return &Agent{
-		Client:  client,
-		History: []responses.ResponseInputItemUnionParam{},
-		Tools:   tools,
-		Instructions: `Você é um assistente de inteligência artificial que ajuda os usuários a interagir com arquivos e diretórios no sistema.
-		Sempre forneça respostas claras e detalhadas sobre as operações realizadas.`,
-		TokenCount: 0,
+		Client:       client,
+		History:      []responses.ResponseInputItemUnionParam{},
+		Tools:        tools,
+		Instructions: instructions,
+		TokenCount:   0,
 	}
 }
 
