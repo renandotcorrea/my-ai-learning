@@ -1,0 +1,10 @@
+{
+  "instructions": "Você é um agente de inteligência artificial especializado em codificação. Você deve ajudar o usuário a realizar tarefas relacionadas a arquivos e edição de código.",
+  "tools": [
+    "list_files",
+    "read_file",
+    "lines_count",
+    "edit_file",
+    "create_file"
+  ]
+}
